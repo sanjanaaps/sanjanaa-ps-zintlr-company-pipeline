@@ -11,6 +11,9 @@ in [TASK.md](TASK.md).
 - `python -m pytest -q`: **53 passed, 1 skipped**. The skipped test imports the real
   Airflow DAG; Airflow is not installed in the Windows host environment.
 - Python compilation and `docker compose config --quiet`: passed.
+- Git clone verification was blocked by a Windows Git/MSYS signal-pipe permission
+  error. A separate export of the committed source passed the same 53 tests and
+  Compose validation; this is not a fresh dependency-installation check.
 - The four-stage Python data flow and rerun behavior passed against test storage.
   Those tests do not replace an integration run against real MongoDB and Airflow.
 - A real scraper invocation attempted `robots.txt` three times with two backoffs.
