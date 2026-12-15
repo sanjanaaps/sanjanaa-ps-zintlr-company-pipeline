@@ -306,3 +306,18 @@ need confirmation before publication. No public repository, PR or recruiter emai
 
 Public web browsing helped inspect source structure. The scraper never uses cached web-search
 text as a substitute for a downloaded company page.
+
+## urllib-to-scraper access comparison (15 December 2026)
+
+See [SCRAPING_WALKTHROUGH.md](SCRAPING_WALKTHROUGH.md) for the progression from a minimal
+urllib request to the production scraper, and `scripts/access_check.py` for runnable checks.
+A fresh isolated `.venv` was created for the standard-library comparison. Dependencies
+could not be installed there, so requests/full-scraper checks used host packages.
+The host and venv urllib checks both failed with connection refused at the configured
+local proxy; requests reported ProxyError. Production retries ended after three attempts
+with zero profiles. The reported user-side HTTP 403 is a different failure: an actual
+HTTP denial. No proxy settings or TLS checks were bypassed.
+
+After adding diagnostic regression tests: **60 passed, 1 skipped** on the host. The
+Airflow import test remains skipped. The earlier exported-source verification applies
+to the original 53-test pipeline implementation, not this later diagnostic addition.
