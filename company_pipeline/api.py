@@ -9,22 +9,22 @@ from .storage import mongo_client
 from .transform import CIN_RE
 
 
-@asynccontextmanager
-async def lifespan(app):
-    settings = Settings.from_env()
-    client = mongo_client(settings)
-    app.state.db = client[settings.mongo_db]
+@asynccontextmanager #decoarator, it takes another function type aysysccontext manager
+async def lifespan(app): # used to manage the life cycle of a mongo db connection
+    settings = Settings.from_env() #loads application context from environment variables db name, url etc
+    client = mongo_client(settings) # creates a mondo db client
+    app.state.db = client[settings.mongo_db] #stores the database in fastapi's application state
     try:
-        yield
+        yield #pauses lifespan function and and allows app to run
     finally:
-        client.close()
+        client.close() # if fast api shuts down closes the mangodb client
 
 
 app = FastAPI(title="Company Data API", version="1.0.0", lifespan=lifespan)
 
 
-class CompanyRequest(BaseModel):
-    cin: str
+class CompanyRequest(BaseModel): #validates cin of a company, used to structure untrusted data
+    cin: str #checks whether
 
     @field_validator("cin")
     @classmethod

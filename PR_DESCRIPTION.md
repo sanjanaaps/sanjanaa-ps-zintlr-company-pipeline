@@ -13,7 +13,7 @@ Artifacts record partial results and failure reasons. No scraped data is fabrica
 ## Run
 
 `docker compose up -d --build` starts the services and schedules the DAG once.
-Airflow: http://localhost:8080 (`airflow` / `airflow`).
+Airflow: http://localhost:8081 (`airflow` / `airflow`).
 API: http://localhost:8000/docs. MongoDB: mongodb://localhost:27017.
 
 ## Validation
@@ -24,9 +24,10 @@ against the running stack to check real records and the API.
 
 ## Remaining work / improvements
 
-- Run the Docker stack on a machine with Docker Engine available and unrestricted
-  authorized network access, capture genuine evidence, and report the real yield.
-- Verify current profile markup against downloaded HTML if the site allows access.
+- Full 100-profile Airflow replay is not verified; the attempted replay was stopped.
+  Live MongoDB and API checks pass for all 100 stored companies, and all cleaned
+  records match their saved raw pages. No further scrape is requested.
+- Capture genuine service screenshots for the submission.
 - At larger scale, use an approved source/feed, object storage, a distributed crawl
   queue with one origin-wide limiter, and bulk MongoDB writes.
 - Harden authentication and secrets before deploying outside local review.

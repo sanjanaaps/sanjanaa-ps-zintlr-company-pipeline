@@ -64,6 +64,26 @@ def test_retry_after_honored():
     assert session.calls[1][1] - session.calls[0][1] >= 10
 
 
+def test_rate_limit_slows_retries_and_later_pages():
+    client, session = client_with([response(429), response(), response()])
+    client.get("https://www.zaubacorp.com/a")
+    client.get("https://www.zaubacorp.com/b")
+    assert client.interval == 40
+    times = [call[1] for call in session.calls]
+    assert all(b - a >= 40 for a, b in zip(times, times[1:]))
+
+
+def test_retry_after_date_honored():
+    from datetime import datetime, timedelta, timezone
+    from email.utils import format_datetime
+    retry_at = datetime.now(timezone.utc) + timedelta(seconds=90)
+    client, session = client_with([
+        response(429, **{"Retry-After": format_datetime(retry_at)}), response(),
+    ])
+    client.get("https://www.zaubacorp.com/a")
+    assert session.calls[1][1] - session.calls[0][1] >= 88
+
+
 def test_long_retry_after_stops_instead_of_retrying_early():
     client, session = client_with([response(429, **{"Retry-After": "600"})])
     with pytest.raises(ScrapeStopped):

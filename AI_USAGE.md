@@ -1,6 +1,6 @@
 # AI assistance
 
-OpenAI Codex helped inspect the assignment, implement the Python modules, compose
+OpenAI Codex helped implement the Python modules, compose
 configuration, tests and documentation, and run the available checks.
 
 One correction during implementation: review found that an unexpected parser exception

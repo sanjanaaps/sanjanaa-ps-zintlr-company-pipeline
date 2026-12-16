@@ -6,29 +6,34 @@ in [TASK.md](TASK.md).
 
 ## Current validation status
 
-**Implemented, but not yet validated against live services.** On 15 December 2026:
+The successful resume run `resume-20261215T165942023258` collected **100 real profiles**.
+Its report records 91 new profiles, a MongoDB count increasing from 9 to 100,
+and no request failures, duplicate CINs or rejected records. Collection finished
+on 15 December 2026 at 17:31 UTC.
 
-- `python -m pytest -q`: **53 passed, 1 skipped**. The skipped test imports the real
-  Airflow DAG; Airflow is not installed in the Windows host environment.
-- Python compilation and `docker compose config --quiet`: passed.
-- Git clone verification was blocked by a Windows Git/MSYS signal-pipe permission
-  error. A separate export of the committed source passed the same 53 tests and
-  Compose validation; this is not a fresh dependency-installation check.
-- The four-stage Python data flow and rerun behavior passed against test storage.
-  Those tests do not replace an integration run against real MongoDB and Airflow.
-- A real scraper invocation attempted `robots.txt` three times with two backoffs.
-  All attempts failed at the environment's network proxy with connection refused
-  (`WinError 10061`). It stopped without requesting company pages: **0/100 records**.
-  This was a local connectivity failure, not evidence that ZaubaCorp blocked us.
-- Docker CLI is installed, but the Linux engine pipe was unavailable. A Docker
-  Desktop startup attempt reported access denied while writing its own logs and
-  was stopped. No containers, image builds or live API responses were verified.
-- The actual scrape report is in local, gitignored `artifacts/<run-hash>/`.
-  No company data was invented or copied from search snippets into the database.
-- `screenshots/README.md` lists the genuine screenshots still needed. No fabricated
-  successful-run screenshots are supplied.
-- Tests used the existing local Python packages. The pinned Docker dependency
-  installation still needs verification when package downloads are available.
+On 16 December, all 100 saved raw profiles were rechecked with the current cleaner:
+**100 valid unique companies, zero duplicates, zero rejected records**, with original
+HTML and provenance preserved. The verified `cleaned.json` is saved alongside the
+successful checkpoint in `artifacts/7e7a18d86862e88a8dc02bbe/` (gitignored).
+Reparsing all 100 saved HTML pages reproduces the same cleaned records exactly;
+`verification.json` records this check. Offline tests: **62 passed, 1 skipped**
+(Airflow is not installed on the host). Python compilation and Compose validation pass.
+
+Live MongoDB and API verification passed on 16 December: both collections contain
+100 records, all stored cleaned records exactly match the raw transformations, unique
+indexes exist, and normalized lookup, invalid input and missing-CIN responses pass.
+The API also returned the correct stored record for each of the 100 CINs. Airflow
+and its scheduler are healthy; both earlier DAG runs show all four tasks successful,
+but their logs describe partial collections. The successful 100-profile collection
+used `scripts.resume_remaining`. The attempted 100-profile Airflow replay was stopped when it started a new scrape
+instead of reading the copied checkpoint. No further scrape or replay is requested.
+Read-only downstream verification passed: all 100 normalized API lookups match
+MongoDB, health and Swagger return 200, invalid requests return 422, and an absent
+CIN returns 404. See the successful artifact folder's `downstream_verification.json`.
+
+Old diagnostic runs and lengthy learning documents were archived outside this repo
+in `../company-pipeline-archive-20261216/`. Source, tests, required submission documents,
+and the successful 100-profile artifacts are retained.
 
 ## Architecture
 
@@ -80,7 +85,7 @@ The DAG is enabled and scheduled with `@once`, so the first run starts automatic
 
 | Service | Address | Login |
 | --- | --- | --- |
-| Airflow | http://localhost:8080 | `airflow` / `airflow` |
+| Airflow | http://localhost:8081 | `airflow` / `airflow` |
 | API / Swagger | http://localhost:8000/docs | None |
 | API health | http://localhost:8000/health | None |
 | MongoDB | `mongodb://localhost:27017` | No authentication, as required |
@@ -115,6 +120,13 @@ manual trigger, but each run itself executes all four steps without manual hando
 A successful partial run is possible if the site allows fewer than 100 companies;
 the report and task logs explicitly identify the partial count and reason.
 Zero raw pages fails `scrape`; zero valid cleaned companies fails `clean`.
+
+### Verify the existing collection without scraping
+
+The 100-company collection is already stored and cleaned. Run
+`python -m scripts.verify` to check it and the API without starting a scrape.
+No Airflow trigger is necessary for these downstream checks. The earlier attempted
+100-profile replay was stopped; it is not evidence of a successful full DAG replay.
 
 ## Verify database contents and the API
 
@@ -197,7 +209,7 @@ implicitly load `.env`. Compose does read its `.env` file.
 | --- | --- | --- |
 | `MONGO_DB` | `company_data` | Company database |
 | `TARGET_COMPANIES` | `100` | Target valid unique CIN count |
-| `REQUEST_INTERVAL` | `1.1` | Minimum seconds between requests; values below 1 rejected |
+| `REQUEST_INTERVAL` | `20` | Minimum seconds between requests; values below 1 rejected |
 | `REQUEST_TIMEOUT` | `30` | Timeout per HTTP request |
 | `MAX_ATTEMPTS` | `3` | Bounded attempts per request, including first attempt |
 | `MAX_PAGES` | `600` | Maximum distinct visited pages |
@@ -206,10 +218,9 @@ implicitly load `.env`. Compose does read its `.env` file.
 | `SEED_URLS` | empty | Optional real profile URLs; no hand-entered company records |
 | `ARTIFACT_DIR` | `artifacts` locally | Run-scoped JSON/HTML evidence |
 
-The listing/profile URL patterns were checked against public web results, but actual
-current HTML could not be downloaded from this execution environment. Parsing needs
-live verification. Both legacy tables and current label/value list layouts are covered
-by synthetic unit-test fixtures. Test fixtures never flow into the production pipeline.
+The parser has processed 100 downloaded company profiles successfully. Both legacy
+tables and label/value list layouts also have synthetic unit-test coverage. Test
+fixtures never flow into the production pipeline.
 
 The scraper fetches robots.txt before pages and fails closed on network errors, access
 denials or an HTML response. A genuine robots 404 means no robots rules are published.
@@ -218,7 +229,9 @@ groups and crawl delay. Pagination and redirects stay on ZaubaCorp; redirected p
 are checked against robots rules before requesting them.
 
 All requests, including robots, redirects and retries, share the same limiter. Retries
-use bounded exponential backoff and honor Retry-After. A wait over 120 seconds ends the
+use bounded exponential backoff with positive jitter and honor Retry-After. HTTP 429
+doubles the interval up to 120 seconds (without reducing a longer configured delay),
+and that slower pace persists for the rest of the run. A wait over 120 seconds ends the
 run rather than retrying earlier. HTTP 401/403, persistent 429 and challenge pages stop
 the crawl. There is no CAPTCHA solving, proxy rotation, alternate-host bypass or login.
 
@@ -231,6 +244,13 @@ python -m company_pipeline scrape --run-id diagnostic-001
 A completed run ID reuses its checkpoint. Use a new run ID after resolving connectivity
 issues. `python -m company_pipeline run` runs the same four functions sequentially for
 local debugging with MongoDB; the required orchestration remains the Airflow DAG.
+
+To continue toward the target using existing MongoDB profiles and links discovered in
+their saved HTML, run `python -m scripts.resume_remaining` while no Airflow scrape is
+active. This uses at least 20-second spacing and three attempts, preserves the nine
+existing profiles in a new checkpoint, and saves only newly fetched profiles to MongoDB.
+The target is the total number of companies, not the number to fetch again. Inspect
+`artifacts/<run-key>/resume_result.json` for before/after counts and any stop reason.
 
 ## Cleaning assumptions
 
@@ -307,17 +327,9 @@ need confirmation before publication. No public repository, PR or recruiter emai
 Public web browsing helped inspect source structure. The scraper never uses cached web-search
 text as a substitute for a downloaded company page.
 
-## urllib-to-scraper access comparison (15 December 2026)
+## Access diagnostics
 
-See [SCRAPING_WALKTHROUGH.md](SCRAPING_WALKTHROUGH.md) for the progression from a minimal
-urllib request to the production scraper, and `scripts/access_check.py` for runnable checks.
-A fresh isolated `.venv` was created for the standard-library comparison. Dependencies
-could not be installed there, so requests/full-scraper checks used host packages.
-The host and venv urllib checks both failed with connection refused at the configured
-local proxy; requests reported ProxyError. Production retries ended after three attempts
-with zero profiles. The reported user-side HTTP 403 is a different failure: an actual
-HTTP denial. No proxy settings or TLS checks were bypassed.
-
-After adding diagnostic regression tests: **60 passed, 1 skipped** on the host. The
-Airflow import test remains skipped. The earlier exported-source verification applies
-to the original 53-test pipeline implementation, not this later diagnostic addition.
+`python -m scripts.access_check --help` lists the available connectivity diagnostics.
+Earlier agent-side requests failed because the execution environment pointed to an
+unavailable local proxy. The successful resume was subsequently run with working
+connectivity. Diagnostic failures are not evidence that the website denied access.

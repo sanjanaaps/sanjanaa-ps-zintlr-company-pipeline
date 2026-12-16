@@ -11,7 +11,7 @@ class Settings:
     mongo_db: str = "company_data"
     artifact_dir: Path = Path("artifacts")
     target: int = 100
-    interval: float = 1.1
+    interval: float = 20
     timeout: float = 30
     attempts: int = 3
     max_pages: int = 600
@@ -34,7 +34,7 @@ class Settings:
             mongo_db=os.getenv("MONGO_DB", "company_data"),
             artifact_dir=Path(os.getenv("ARTIFACT_DIR", "artifacts")),
             target=int(os.getenv("TARGET_COMPANIES", "100")),
-            interval=float(os.getenv("REQUEST_INTERVAL", "1.1")),
+            interval=float(os.getenv("REQUEST_INTERVAL", "20")),
             timeout=float(os.getenv("REQUEST_TIMEOUT", "30")),
             attempts=int(os.getenv("MAX_ATTEMPTS", "3")),
             max_pages=int(os.getenv("MAX_PAGES", "600")),

@@ -5,6 +5,7 @@ from email.utils import parsedate_to_datetime
 import hashlib
 import json
 import logging
+import random
 from pathlib import Path
 import time
 import requests
@@ -78,7 +79,7 @@ class RespectfulClient:
         return content
 
     def _retry_delay(self, response, attempt):
-        wait = 2 ** (attempt + 1)
+        wait = max(self.interval, 2 ** (attempt + 1))
         if response is not None and response.headers.get("Retry-After"):
             value = response.headers["Retry-After"]
             try:
@@ -94,7 +95,7 @@ class RespectfulClient:
         # Stop rather than retrying earlier than the server requests.
         if wait > 120:
             raise ScrapeStopped(f"Server requests Retry-After={wait:.0f}s; ending this run")
-        return wait
+        return wait + random.uniform(0, min(5, wait * 0.1))
 
     def _request(self, url, robots=False):
         for attempt in range(self.settings.attempts):
@@ -118,6 +119,9 @@ class RespectfulClient:
                     self.stats["failures"] += 1
                     raise PageUnavailable(f"HTTP {status}: {url}")
                 reason = f"HTTP {status}"
+                if status == 429:
+                    # Retain a slower pace for all subsequent requests in this run.
+                    self.interval = max(self.interval, min(120, self.interval * 2))
             except requests.RequestException as exc:
                 reason = f"{type(exc).__name__}: {exc}"
             if attempt + 1 == self.settings.attempts:
