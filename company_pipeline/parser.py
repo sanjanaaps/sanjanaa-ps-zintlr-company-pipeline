@@ -7,8 +7,8 @@ from .transform import ALIASES, CIN_PATTERN, label_key
 ORIGIN = "https://www.zaubacorp.com"
 
 
-def canonical_url(value: str, base: str = ORIGIN) -> str | None:
-    parsed = urlsplit(urljoin(base, value))
+def canonical_url(value: str, base: str = ORIGIN) -> str | None: #converts a url into a standardized canonical url return type is str or none
+    parsed = urlsplit(urljoin(base, value)) # join relative urls and then split into its components 
     if parsed.scheme != "https" or parsed.netloc.lower() not in ("www.zaubacorp.com", "zaubacorp.com"):
         return None
     return urlunsplit(("https", "www.zaubacorp.com", parsed.path or "/", parsed.query, ""))

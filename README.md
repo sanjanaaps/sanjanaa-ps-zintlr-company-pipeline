@@ -160,6 +160,22 @@ and run the verifier again. The same source pages/CINs must not increase the cou
 
 ## API interface
 
+`GET /companies` returns every cleaned company as
+`{"count": 100, "companies": [...]}`. Each company contains the same fields as
+`POST /company`, without MongoDB's `_id`. An empty collection returns count 0 and
+an empty list. This unpaginated endpoint is intended for the current 100-company dataset.
+
+After changing API code, rebuild only the API service (this does not trigger a scrape):
+
+```console
+docker compose up -d --build --no-deps api
+```
+
+Open `http://localhost:8000/docs`, expand `GET /companies`, select **Try it out**,
+then **Execute**. Or open `http://localhost:8000/companies` directly in a browser.
+For a single stored company, try `POST /company` with
+`{"cin": "U17299UP2018PTC109435"}`. `GET /health` checks the database connection.
+
 `POST /company` accepts a JSON object with a string `cin`. Leading/trailing whitespace
 and lowercase letters are accepted. The CIN format is one L/U character, five digits,
 two state letters, four year digits, three category letters and six final digits.

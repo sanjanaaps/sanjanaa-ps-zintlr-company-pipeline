@@ -28,6 +28,32 @@ def test_not_found(client):
     assert set(response.json()) == {"error"}
 
 
+def test_list_all_companies(client, db):
+    first = db.companies_cleaned.rows[0]
+    second = {**first, "cin": "U12345KA2015PTC999999", "company_name": "Second company"}
+    db.companies_cleaned.replace_one({"cin": second["cin"]}, second, upsert=True)
+    response = client.get("/companies")
+    assert response.status_code == 200
+    assert response.json() == {"count": 2, "companies": [first, second]}
+
+
+def test_list_empty_collection(client, db):
+    db.companies_cleaned.rows.clear()
+    response = client.get("/companies")
+    assert response.status_code == 200
+    assert response.json() == {"count": 0, "companies": []}
+
+
+def test_list_database_failure_returns_503(client):
+    class UnavailableCollection:
+        def find(self, *args):
+            raise ServerSelectionTimeoutError("test outage")
+    app.dependency_overrides[get_collection] = lambda: UnavailableCollection()
+    response = client.get("/companies")
+    assert response.status_code == 503
+    assert response.json() == {"error": "Company database temporarily unavailable"}
+
+
 @pytest.mark.parametrize("payload", [{}, {"cin": ""}, {"cin": None}, {"cin": 123},
                                     {"cin": []}, {"cin": {"$ne": None}}, {"cin": "bad"}, []])
 def test_invalid_input(client, payload):
